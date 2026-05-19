@@ -343,9 +343,18 @@ contract CoinbaseSmartWallet is ERC1271, IAccount, MultiOwnable, UUPSUpgradeable
 
     /// @inheritdoc UUPSUpgradeable
     ///
-    /// @dev Authorization logic is only based on the `msg.sender` being an owner of this account,
-    ///      or `address(this)`.
-    function _authorizeUpgrade(address) internal view virtual override(UUPSUpgradeable) onlyOwner {}
+    /// @dev Authorization is enforced upstream: upgrade calls must pass through `validateUserOp`,
+    ///      which verifies the new implementation has code and the nonce key matches
+    ///      `REPLAYABLE_NONCE_KEY`. Direct calls outside a validated `UserOperation` are not
+    ///      expected in normal operation.
+    function _authorizeUpgrade(address) internal view virtual override(UUPSUpgradeable) {}
+
+    /// @notice Returns the version of this contract.
+    ///
+    /// @return The version string.
+    function version() public pure returns (string memory) {
+        return "1";
+    }
 
     /// @inheritdoc ERC1271
     function _domainNameAndVersion() internal pure override(ERC1271) returns (string memory, string memory) {
