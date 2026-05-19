@@ -208,13 +208,13 @@ contract CoinbaseSmartWallet is ERC1271, IAccount, MultiOwnable, UUPSUpgradeable
     /// @param calls An array of calldata to use for separate self calls.
     function executeWithoutChainIdValidation(bytes[] calldata calls) external payable virtual onlyEntryPoint {
         for (uint256 i; i < calls.length; i++) {
-            bytes calldata call = calls[i];
-            bytes4 selector = bytes4(call);
+            bytes calldata callBytes = calls[i];
+            bytes4 selector = bytes4(callBytes);
             if (!canSkipChainIdValidation(selector)) {
                 revert SelectorNotAllowed(selector);
             }
 
-            _call(address(this), 0, call);
+            _call(address(this), 0, callBytes);
         }
     }
 
@@ -261,7 +261,7 @@ contract CoinbaseSmartWallet is ERC1271, IAccount, MultiOwnable, UUPSUpgradeable
     ///
     /// @return The `UserOperation` hash, which does not depend on chain ID.
     function getUserOpHashWithoutChainId(UserOperation calldata userOp) public view virtual returns (bytes32) {
-        return keccak256(abi.encode(UserOperationLib.hash(userOp), entryPoint()));
+        return keccak256(abi.encode(UserOperationLib.hash(userOp), entryPoint(), block.chainid));
     }
 
     /// @notice Returns the implementation of the ERC1967 proxy.
@@ -279,15 +279,11 @@ contract CoinbaseSmartWallet is ERC1271, IAccount, MultiOwnable, UUPSUpgradeable
     ////
     /// @return `true` is the function selector is allowed to skip the chain ID validation, else `false`.
     function canSkipChainIdValidation(bytes4 functionSelector) public pure returns (bool) {
-        if (
-            functionSelector == MultiOwnable.addOwnerPublicKey.selector
-                || functionSelector == MultiOwnable.addOwnerAddress.selector
-                || functionSelector == MultiOwnable.removeOwnerAtIndex.selector
-                || functionSelector == MultiOwnable.removeLastOwner.selector
-                || functionSelector == UUPSUpgradeable.upgradeToAndCall.selector
-        ) {
-            return true;
-        }
+        if (functionSelector == MultiOwnable.addOwnerPublicKey.selector) return true;
+        if (functionSelector == MultiOwnable.addOwnerAddress.selector) return true;
+        if (functionSelector == MultiOwnable.removeOwnerAtIndex.selector) return true;
+        if (functionSelector == MultiOwnable.removeLastOwner.selector) return true;
+        if (functionSelector == UUPSUpgradeable.upgradeToAndCall.selector) return true;
         return false;
     }
 
@@ -301,10 +297,10 @@ contract CoinbaseSmartWallet is ERC1271, IAccount, MultiOwnable, UUPSUpgradeable
     /// @param value  The call value to user.
     /// @param data   The raw call data.
     function _call(address target, uint256 value, bytes memory data) internal {
-        (bool success, bytes memory result) = target.call{value: value}(data);
+        (bool success, bytes memory returnData) = target.call{value: value}(data);
         if (!success) {
             assembly ("memory-safe") {
-                revert(add(result, 32), mload(result))
+                revert(add(returnData, 32), mload(returnData))
             }
         }
     }
